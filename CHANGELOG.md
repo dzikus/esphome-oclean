@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v2.2.0 (2026-12-20)
 
 - The ESPHome floor is now 2026.12.0. ESPHome 2026.12 tells an action
   response whether its call went out, and the Home Assistant forecast request
