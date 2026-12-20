@@ -2208,11 +2208,6 @@ void OcleanHub::weather_tick_() {
 }
 
 void OcleanHub::weather_request_forecast_() {
-  if (!this->weather_callback_armed_) {
-    api::global_api_server->register_action_response_callback(
-        WEATHER_CALL_ID, [this](const api::ActionResponse &response) { this->weather_on_forecast_(response); });
-    this->weather_callback_armed_ = true;
-  }
   api::HomeassistantActionRequest req;
   req.service = ProgmemStringRef::from_lit("weather.get_forecasts");
   req.data.init(2);
@@ -2224,7 +2219,13 @@ void OcleanHub::weather_request_forecast_() {
   type.value = ProgmemStringRef::from_lit("daily");
   req.call_id = WEATHER_CALL_ID;
   req.wants_response = true;
-  api::global_api_server->send_homeassistant_action(req);
+  bool const sent = api::global_api_server->send_homeassistant_action(req);
+  // one registration per call id: a refused call never answers, so the next ask reuses it
+  if (!this->weather_callback_armed_) {
+    api::global_api_server->register_action_response_callback(
+        WEATHER_CALL_ID, sent, [this](const api::ActionResponse &response) { this->weather_on_forecast_(response); });
+    this->weather_callback_armed_ = true;
+  }
   this->weather_waiting_ = true;
   this->set_timeout("weather_wait", WEATHER_REPLY_TIMEOUT_MS, [this] {
     this->weather_waiting_ = false;

@@ -44,11 +44,11 @@ class OcleanCustomParamNumber : public number::Number, public Component, public 
   void set_initial(float v) { this->initial_ = v; }
 
   void setup() override {
-    // Salted, because auto-created entities on two hubs share an object-id hash
-    // and would land in one flash slot. Not make_entity_preference(): its key
-    // mixes in the device id, which is empty on a config without sub-devices.
-    // The brush MAC always separates them.
-    this->pref_ = global_preferences->make_preference<float>(this->get_object_id_hash() ^ this->parent_->pref_salt());
+    // Salted, because auto-created entities on two hubs share a name and would
+    // land in one flash slot; the brush MAC always separates them. The device
+    // id cancels the one ESPHome mixes into its legacy key, so its one-time
+    // migration finds the value stored before 2026.12 under object-id hash ^ salt.
+    this->pref_ = this->make_entity_preference<float>(this->parent_->pref_salt() ^ this->device_id_or_zero_());
     float v = this->initial_;
     this->pref_.load(&v);
     // flash can hold garbage from an older layout
