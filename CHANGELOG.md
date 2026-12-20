@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- The ESPHome floor is now 2026.12.0. ESPHome 2026.12 tells an action
+  response whether its call went out, and the Home Assistant forecast request
+  behind the X Ultra 20 `weather` option passes that on, so a call that no
+  client took fails at once instead of waiting out the reply timeout.
+- The custom program step values move to the preference key of ESPHome
+  2026.12. ESPHome copies each stored value over once on the first boot, so
+  nothing has to be set again.
+
 ## v2.1.0 (2026-11-24)
 
 - The ESPHome floor is now 2026.11.0. ESPHome 2026.11 requires a `relation` on
