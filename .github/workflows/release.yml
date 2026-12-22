@@ -31,9 +31,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          awk -v tag="$GITHUB_REF_NAME" \
-            '$1 == "##" { if (found) exit; if ($2 == tag) { found = 1; next } } found' \
-            CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          # A release body shows every newline as a line break, so the wrapped
+          # lines of each changelog bullet are joined back into one.
+          awk -v tag="$GITHUB_REF_NAME" '
+            $1 == "##" { if (found) exit; if ($2 == tag) { found = 1; next } }
+            !found { next }
+            /^  / && item != "" { sub(/^ +/, ""); item = item " " $0; next }
+            { if (item != "") print item; item = "" }
+            /^- / { item = $0; next }
+            { print }
+            END { if (item != "") print item }
+          ' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
           if ! grep -q '[^[:space:]]' "$RUNNER_TEMP/notes.md"; then
             echo "CHANGELOG.md has no section for $GITHUB_REF_NAME" >&2
             exit 1
