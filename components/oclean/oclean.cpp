@@ -233,7 +233,7 @@ void OcleanHub::set_ble_user_enabled(bool en) {
       if (this->holding_)
         ESP_LOGI(TAG, "[%s] leaving held mode (bt off)", this->parent_->address_str());
       this->disconnect_();
-    } else if (this->parent_ != nullptr) {
+    } else {
       // Idle path still covers the boot race where BLEClient setup leaves
       // itself enabled.
       this->parent_->set_enabled(false);
