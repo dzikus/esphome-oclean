@@ -65,6 +65,7 @@ class OcleanSchemeSelect : public select::Select, public Parented<OcleanHub> {
     if (this->custom_name_.empty())
       return false;
     std::vector<SchemeStep> steps;
+    steps.reserve(CUSTOM_STEPS);
     for (uint8_t i = 0; i < CUSTOM_STEPS; i++) {
       steps.push_back(SchemeStep{.gear = this->custom_gears_[i], .duration = this->custom_durations_[i]});
     }
