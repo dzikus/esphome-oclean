@@ -35,7 +35,7 @@ components/oclean/
   switch.py                command and voice switches + the local bluetooth switch
   number.py                head_max_minutes + 8 custom-program parameters
   select.py                scheme presets + custom modes, language table
-  button.py                capture / reset-head / sync-clock / poll-now
+  button.py                capture / reset-head / sync-clock / sync-cloud-host / poll-now
 
   oclean_protocol.{h,cpp}  pure C++: command table, session + settings
                            assemblers, record decode, scheme/clock/toggle/

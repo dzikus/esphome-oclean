@@ -179,6 +179,7 @@ MODEL_ENTITY_SETS = {
                 }
             ),
             "text_sensor": _X_ULTRA_20_TEXT_SENSOR_KEYS,
+            "button": frozenset({"sync_cloud_host"}),
         },
     },
     # Settings bytes 0, 1, 3, 8-10 and 13 hold other fields on this brush, its
@@ -212,6 +213,7 @@ MODEL_ENTITY_SETS = {
                 (CONF_CLOUD_RECEIVER,),
             ),
             "text_sensor": {"cloud_host": (CONF_CLOUD_RECEIVER,)},
+            "button": {"sync_cloud_host": (CONF_CLOUD_RECEIVER,)},
             # the 0211 frame (with gender and age) goes only with a birthday
             "binary_sensor": {
                 "user_info_written": (CONF_BIRTHDAY,),

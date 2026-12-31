@@ -1941,6 +1941,21 @@ void OcleanHub::store_synced_(SyncSlot slot, uint32_t fp, const char *what) {
   }
 }
 
+void OcleanHub::sync_cloud_host() {
+  if (this->read_only_ || !this->ble_user_enabled_) {
+    ESP_LOGW(TAG, "[%s] sync-cloud-host ignored: %s", this->parent_->address_str(),
+             this->read_only_ ? "read-only hub" : "BLE user-disabled");
+    return;
+  }
+  auto const i = static_cast<size_t>(SyncSlot::CLOUD_HOST);
+  this->sync_attempt_fp_[i] = 0;
+  // stored, so a press while the brush sleeps outlives a node reboot
+  if (this->synced_.fp[i] != 0)
+    this->store_synced_(SyncSlot::CLOUD_HOST, 0, "cloud host");
+  ESP_LOGI(TAG, "[%s] cloud host goes out with the next query round", this->parent_->address_str());
+  this->kick_link_();
+}
+
 bool OcleanHub::sync_due_(SyncSlot slot, uint32_t fp) const {
   auto const i = static_cast<size_t>(slot);
   return sync_attempt_due(fp, this->synced_.fp[i], this->sync_attempt_fp_[i], millis() - this->sync_attempt_ms_[i],

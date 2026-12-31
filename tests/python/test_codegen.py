@@ -222,25 +222,30 @@ class InjectPerModel(RawConfigCase):
             self._inject({"oclean_id": "hub_a", "quadrant_upper_left": True})
         self.assertIn("set model:", str(caught.exception))
 
-    def test_x_ultra_20_keeps_only_the_clock_button(self):
+    def test_x_ultra_20_keeps_only_the_sync_buttons(self):
         rows = [
             ("capture_sessions", "Capture sessions"),
             ("reset_head", "Reset brush head"),
             ("sync_time", "Sync clock"),
             ("poll_now", "Poll now"),
+            ("sync_cloud_host", "Sync cloud host"),
         ]
-        for model, built in (
+        for hub, built in (
             (
-                "x_pro_elite",
+                {"model": "x_pro_elite"},
                 {"capture_sessions", "reset_head", "sync_time", "poll_now"},
             ),
-            ("x_ultra_20", {"sync_time"}),
+            ({"model": "x_ultra_20"}, {"sync_time"}),
+            (
+                {"model": "x_ultra_20", "cloud_receiver": True},
+                {"sync_time", "sync_cloud_host"},
+            ),
         ):
-            self.set_hubs({"id": "hub_a", "model": model})
+            self.set_hubs({"id": "hub_a", **hub})
             out = oc.inject_entity_defaults(
                 {"oclean_id": "hub_a"}, rows, platform="button"
             )
-            self.assertEqual({key for key, _name in rows if key in out}, built, model)
+            self.assertEqual({key for key, _name in rows if key in out}, built, hub)
 
     def test_over_pressure_is_an_x_pro_elite_switch_only(self):
         rows = [

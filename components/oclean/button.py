@@ -45,6 +45,9 @@ OcleanSyncTimeButton = oclean_ns.class_(
 OcleanPollNowButton = oclean_ns.class_(
     "OcleanPollNowButton", button.Button, cg.Parented.template(OcleanHub)
 )
+OcleanSyncCloudHostButton = oclean_ns.class_(
+    "OcleanSyncCloudHostButton", button.Button, cg.Parented.template(OcleanHub)
+)
 
 # X Pro Elite only, disabled by default in Home Assistant. Requests a
 # buffered-session download and holds the link open so the record stream can be
@@ -66,12 +69,18 @@ DEFAULT_SYNC_TIME_NAME = "Sync clock"
 CONF_POLL_NOW = "poll_now"
 DEFAULT_POLL_NOW_NAME = "Poll now"
 
+# X Ultra 20 with cloud_receiver only. Writes this node's address to the brush
+# again: pairing in the Oclean app replaces it, and the hub cannot see that.
+CONF_SYNC_CLOUD_HOST = "sync_cloud_host"
+DEFAULT_SYNC_CLOUD_HOST_NAME = "Sync cloud host"
+
 
 _DEFAULT_NAMES = [
     (CONF_CAPTURE_SESSIONS, DEFAULT_CAPTURE_NAME),
     (CONF_RESET_HEAD, DEFAULT_RESET_HEAD_NAME),
     (CONF_SYNC_TIME, DEFAULT_SYNC_TIME_NAME),
     (CONF_POLL_NOW, DEFAULT_POLL_NOW_NAME),
+    (CONF_SYNC_CLOUD_HOST, DEFAULT_SYNC_CLOUD_HOST_NAME),
 ]
 
 
@@ -109,6 +118,11 @@ CONFIG_SCHEMA = cv.All(
                 icon="mdi:refresh",
                 entity_category=ENTITY_CATEGORY_DIAGNOSTIC,
             ),
+            cv.Optional(CONF_SYNC_CLOUD_HOST): button.button_schema(
+                OcleanSyncCloudHostButton,
+                icon="mdi:cloud-sync-outline",
+                entity_category=ENTITY_CATEGORY_DIAGNOSTIC,
+            ),
         }
     ),
 )
@@ -135,7 +149,8 @@ async def to_code(config):
         btn = await button.new_button(sub)
         await cg.register_parented(btn, hub)
 
-    sub = config.get(CONF_POLL_NOW)
-    if sub is not None:
-        btn = await button.new_button(sub)
-        await cg.register_parented(btn, hub)
+    for key in (CONF_POLL_NOW, CONF_SYNC_CLOUD_HOST):
+        sub = config.get(key)
+        if sub is not None:
+            btn = await button.new_button(sub)
+            await cg.register_parented(btn, hub)

@@ -261,6 +261,11 @@ class OcleanHub : public ble_client::BLEClientNode,
   // runs on a button press only, never on boot or a poll.
   void sync_clock();
 
+  // Drops the confirmation of the cloud host, so the next query round writes it
+  // again. For a brush the Oclean app has pointed elsewhere: its requests stop
+  // coming here, and with them the only sign that the host changed.
+  void sync_cloud_host();
+
   // The frame carries all three flags, so the other two come from the last
   // readback; refused until one has arrived.
   bool set_voice_prompt(uint8_t index, bool on);
