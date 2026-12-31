@@ -520,7 +520,15 @@ The brush keeps a record until the server answers "ok", then drops it and sends
 the next. So the receiver answers "ok" only after a record has been published,
 and answers "keep it" the first time it sees one; the brush re-sends it on its
 next upload and that copy is acked. A record is thus never dropped before it is
-in Home Assistant, at the cost of one extra upload per record. The brush's clock
+in Home Assistant, at the cost of one extra upload per record.
+
+The brush sends its newest record first. After an outage the older ones follow
+over the next uploads; each fires its session event with its own date, while the
+entities stay on the newest session. The node keeps a list of the delivered
+records in its flash, so a reboot does not deliver one twice. A session first
+seen over BLE, without its score, fires again when its full record arrives.
+
+The brush's clock
 is answered from the node's clock, so it also corrects over Wi-Fi. The other
 requests get a reply that offers nothing: no firmware update and no image for
 the date page. The brush asks for that image each time it goes to sleep and

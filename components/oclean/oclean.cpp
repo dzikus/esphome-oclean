@@ -67,6 +67,11 @@ void OcleanHub::setup() {
   if (!this->synced_pref_.load(&this->synced_))
     this->synced_ = {};
   this->publish_written_();
+#ifdef USE_OCLEAN_CLOUD_RECEIVER
+  this->cloud_delivered_pref_ = esphome::global_preferences->make_preference<DeliveredRecords>(hub_hash ^ 0xC10DDE11u);
+  if (!this->cloud_delivered_pref_.load(&this->cloud_delivered_))
+    this->cloud_delivered_ = {};
+#endif
   this->session_last_pref_ = esphome::global_preferences->make_preference<PersistedSession>(hub_hash ^ 0x5E55D47Au);
   PersistedSession last{};
   bool loaded = this->session_last_pref_.load(&last);
@@ -2022,8 +2027,7 @@ std::string OcleanHub::node_cloud_url_() {
 }
 
 #ifdef USE_OCLEAN_CLOUD_RECEIVER
-// ack ring covers the brush store (33); a full inbound queue means a re-upload
-static constexpr size_t CLOUD_CAPTURED_MAX = 48;
+// a full inbound queue means a re-upload
 static constexpr size_t CLOUD_INBOUND_MAX = 8;
 
 void OcleanHub::loop() {
@@ -2087,7 +2091,7 @@ void OcleanHub::process_cloud_request_(const std::string &host) {
 
 void OcleanHub::enqueue_cloud_record(const SessionRecord &rec, uint32_t epoch) {
   LockGuard const guard(this->cloud_mutex_);
-  if (std::ranges::find(this->cloud_captured_, epoch) != this->cloud_captured_.end())
+  if (this->cloud_delivered_.contains(epoch))
     return;
   for (const SessionRecord &queued : this->cloud_inbound_) {
     if (session_record_epoch(queued) == epoch)
@@ -2101,16 +2105,17 @@ void OcleanHub::enqueue_cloud_record(const SessionRecord &rec, uint32_t epoch) {
 
 bool OcleanHub::cloud_record_captured(uint32_t epoch) {
   LockGuard const guard(this->cloud_mutex_);
-  return std::ranges::find(this->cloud_captured_, epoch) != this->cloud_captured_.end();
+  return this->cloud_delivered_.contains(epoch);
 }
 
 void OcleanHub::cloud_remember_(uint32_t epoch) {
-  LockGuard const guard(this->cloud_mutex_);
-  if (std::ranges::find(this->cloud_captured_, epoch) != this->cloud_captured_.end())
-    return;
-  if (this->cloud_captured_.size() >= CLOUD_CAPTURED_MAX)
-    this->cloud_captured_.erase(this->cloud_captured_.begin());
-  this->cloud_captured_.push_back(epoch);
+  {
+    LockGuard const guard(this->cloud_mutex_);
+    if (!this->cloud_delivered_.add(epoch))
+      return;
+  }
+  // main loop only, and nothing else writes the list
+  this->cloud_delivered_pref_.save(&this->cloud_delivered_);
 }
 
 bool OcleanHub::cloud_session_implausible(uint32_t epoch) {
@@ -2288,7 +2293,7 @@ void OcleanHub::weather_on_forecast_(const api::ActionResponse &response) {
 void OcleanHub::ingest_cloud_record_(const SessionRecord &rec) {
   uint32_t const epoch = session_record_epoch(rec);
   SessionIngestPlan const plan =
-      plan_session_ingest({rec}, this->last_session_emitted_, this->newest_record_epoch_, this->session_clocks_());
+      plan_cloud_record(rec, this->last_session_emitted_, this->newest_record_epoch_, this->session_clocks_());
   if (!plan.implausible.empty()) {
     ESP_LOGW(TAG, "[%s] cloud session dated %04u-%02u-%02u dropped: implausibly future", this->parent_->address_str(),
              rec.year, rec.month, rec.day);
@@ -2303,6 +2308,16 @@ void OcleanHub::ingest_cloud_record_(const SessionRecord &rec) {
     this->last_session_emitted_ = plan.new_watermark;
     this->session_wm_pref_.save(&this->last_session_emitted_);
   }
+  char score_buf[8];
+  if (rec.has_score) {
+    snprintf(score_buf, sizeof(score_buf), "%u", (unsigned)rec.score);
+  } else {
+    snprintf(score_buf, sizeof(score_buf), "%s", session_voided(rec) ? "void" : "-");
+  }
+  ESP_LOGI(TAG, "[%s] cloud session %04u-%02u-%02u %02u:%02u:%02u scheme=%u dur=%us valid=%us score=%s%s",
+           this->parent_->address_str(), rec.year, rec.month, rec.day, rec.hour, rec.minute, rec.second,
+           (unsigned)rec.scheme, (unsigned)rec.duration_s, (unsigned)rec.valid_duration_s, score_buf,
+           plan.persist_newest ? "" : " (not newer than the one shown)");
   // newer record only: a backlog record must not pull the shown session back
   if (plan.have_newest && plan.persist_newest) {
     const SessionRecord &r = plan.newest;
@@ -2315,15 +2330,6 @@ void OcleanHub::ingest_cloud_record_(const SessionRecord &rec) {
     this->session_last_pref_.save(&ps);
     this->newest_record_epoch_ = plan.new_newest_epoch;
     this->publish_session_record_(r, SessionDetail::FULL);
-    char score_buf[8];
-    if (r.has_score) {
-      snprintf(score_buf, sizeof(score_buf), "%u", (unsigned)r.score);
-    } else {
-      snprintf(score_buf, sizeof(score_buf), "%s", session_voided(r) ? "void" : "-");
-    }
-    ESP_LOGI(TAG, "[%s] cloud session %04u-%02u-%02u %02u:%02u:%02u scheme=%u dur=%us valid=%us score=%s",
-             this->parent_->address_str(), r.year, r.month, r.day, r.hour, r.minute, r.second, (unsigned)r.scheme,
-             (unsigned)r.duration_s, (unsigned)r.valid_duration_s, score_buf);
   }
   this->cloud_remember_(epoch);
 }

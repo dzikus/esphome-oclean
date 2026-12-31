@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Fixed: sessions the X Ultra 20 had stored while its uploads did not reach the
+  node were lost. The brush uploads the newest first, and the receiver took
+  every older one for already delivered and let the brush erase it. Each now
+  fires its session event.
+
 ## v2.2.0 (2026-12-20)
 
 - The ESPHome floor is now 2026.12.0. ESPHome 2026.12 tells an action

@@ -640,13 +640,14 @@ class OcleanHub : public ble_client::BLEClientNode,
   std::vector<OcleanSessionTrigger *> session_triggers_{};
 
 #ifdef USE_OCLEAN_CLOUD_RECEIVER
-  // web server task fills cloud_inbound_, the main loop drains it; cloud_captured_
-  // (RAM only) gates the record-erasing ack
+  // web server task fills cloud_inbound_, the main loop drains it; cloud_delivered_
+  // gates the record-erasing ack
   bool cloud_receiver_enabled_{false};
   bool cloud_drop_future_enabled_{true};
   Mutex cloud_mutex_;
   std::vector<SessionRecord> cloud_inbound_;
-  std::vector<uint32_t> cloud_captured_;
+  DeliveredRecords cloud_delivered_{};
+  esphome::ESPPreferenceObject cloud_delivered_pref_;
   // Host header of the brush's latest request, handed to the main loop
   std::string cloud_host_seen_;
   bool cloud_host_fresh_{false};
