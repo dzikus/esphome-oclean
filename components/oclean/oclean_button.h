@@ -36,6 +36,12 @@ class OcleanPollNowButton : public button::Button, public Parented<OcleanHub> {
   void press_action() override { this->parent_->trigger_immediate_poll(); }
 };
 
+// A mutation, on press only: the brush gets this node's address on its next link.
+class OcleanSyncCloudHostButton : public button::Button, public Parented<OcleanHub> {
+ public:
+  void press_action() override { this->parent_->sync_cloud_host(); }
+};
+
 }  // namespace esphome::oclean
 
 #endif  // USE_ESP32 && USE_BUTTON

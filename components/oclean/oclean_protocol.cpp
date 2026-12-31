@@ -541,6 +541,25 @@ SessionIngestPlan plan_session_ingest(const std::vector<SessionRecord> &records,
   return plan;
 }
 
+bool DeliveredRecords::contains(uint32_t epoch) const {
+  return epoch != 0 && std::ranges::find(epochs, epoch) != epochs.end();
+}
+
+bool DeliveredRecords::add(uint32_t epoch) {
+  if (epoch == 0 || contains(epoch))
+    return false;
+  std::ranges::rotate(epochs, epochs.begin() + 1);
+  epochs.back() = epoch;
+  return true;
+}
+
+SessionIngestPlan plan_cloud_record(const SessionRecord &rec, uint32_t watermark, uint32_t newest_epoch,
+                                    const SessionClocks &clocks) {
+  SessionIngestPlan plan = plan_session_ingest({rec}, 0, newest_epoch, clocks);
+  plan.new_watermark = std::max(plan.new_watermark, watermark);
+  return plan;
+}
+
 void SessionAssembler::reset() {
   got_ = 0;
   need_ = 0;

@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- New button on the X Ultra 20 with `cloud_receiver`: Sync cloud host writes
+  this node's address to the brush again. Pairing the brush in the Oclean app
+  replaces that address, and the hub could not tell: sessions stopped arriving,
+  Cloud host written stayed on, and neither a reboot nor the daily retry wrote
+  it back.
+- Fixed: sessions the X Ultra 20 had stored while its uploads did not reach the
+  node were lost. The brush uploads the newest first, and the receiver took
+  every older one for already delivered and let the brush erase it. Each now
+  fires its session event.
+
 ## v2.2.0 (2026-12-20)
 
 - The ESPHome floor is now 2026.12.0. ESPHome 2026.12 tells an action

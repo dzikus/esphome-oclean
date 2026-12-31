@@ -1562,6 +1562,50 @@ void test_confirm_sessions_only_with_nothing_held_back() {
   TEST_ASSERT_FALSE(should_confirm_sessions(true, plan));
 }
 
+void test_cloud_backlog_is_delivered_newest_first() {
+  // The brush uploads its store from the newest record back, so the first one
+  // lifts the watermark over all the others.
+  int64_t const now = civil_to_epoch(2026, 6, 7, 12, 0, 0);
+  SessionRecord const newest = ingest_record(6, 18, 99);
+  SessionRecord const older = ingest_record(5, 8, 70);
+  SessionIngestPlan plan = plan_cloud_record(newest, 100, 100, node_only(now));
+  TEST_ASSERT_EQUAL_UINT(1, plan.to_publish.size());
+  TEST_ASSERT_TRUE(plan.persist_newest);
+  uint32_t const wm = plan.new_watermark;
+  TEST_ASSERT_EQUAL_UINT32(session_record_epoch(newest), wm);
+  plan = plan_cloud_record(older, wm, wm, node_only(now));
+  TEST_ASSERT_EQUAL_UINT(1, plan.to_publish.size());
+  // its event goes out, the shown session and the watermark stay
+  TEST_ASSERT_FALSE(plan.persist_newest);
+  TEST_ASSERT_EQUAL_UINT32(wm, plan.new_watermark);
+}
+
+void test_cloud_record_from_the_future_is_held_back() {
+  SessionRecord rec = ingest_record(6, 7, 83);
+  rec.year = 2064;
+  SessionIngestPlan const plan = plan_cloud_record(rec, 100, 100, node_only(civil_to_epoch(2026, 6, 7, 12, 0, 0)));
+  TEST_ASSERT_EQUAL_UINT(0, plan.to_publish.size());
+  TEST_ASSERT_EQUAL_UINT(1, plan.implausible.size());
+  TEST_ASSERT_EQUAL_UINT32(100, plan.new_watermark);
+}
+
+void test_delivered_records() {
+  DeliveredRecords list;
+  TEST_ASSERT_FALSE(list.contains(0));
+  TEST_ASSERT_FALSE(list.add(0));
+  TEST_ASSERT_TRUE(list.add(500));
+  TEST_ASSERT_FALSE(list.add(500));
+  TEST_ASSERT_TRUE(list.contains(500));
+  for (uint32_t i = 1; i < DeliveredRecords::CAPACITY; i++)
+    TEST_ASSERT_TRUE(list.add(500 + i));
+  TEST_ASSERT_TRUE(list.contains(500));
+  // full: the entry added first makes room
+  TEST_ASSERT_TRUE(list.add(400));
+  TEST_ASSERT_FALSE(list.contains(500));
+  TEST_ASSERT_TRUE(list.contains(501));
+  TEST_ASSERT_TRUE(list.contains(400));
+}
+
 void test_plan_ingest_empty_ring_is_inert() {
   SessionIngestPlan plan = plan_session_ingest({}, 42, 7, node_only(0));
   TEST_ASSERT_EQUAL_UINT(0, plan.to_publish.size());
@@ -2787,6 +2831,9 @@ int main() {
   RUN_TEST(test_plan_poll_tick_open_stamp_does_not_slip_a_tick);
   RUN_TEST(test_plan_ingest_sorts_new_records_oldest_first);
   RUN_TEST(test_plan_ingest_skips_at_or_below_watermark);
+  RUN_TEST(test_cloud_backlog_is_delivered_newest_first);
+  RUN_TEST(test_cloud_record_from_the_future_is_held_back);
+  RUN_TEST(test_delivered_records);
   RUN_TEST(test_plan_ingest_future_record_never_moves_watermark);
   RUN_TEST(test_plan_ingest_persists_only_strictly_newer);
   RUN_TEST(test_plan_ingest_unsynced_clock_cannot_judge);

@@ -817,6 +817,22 @@ struct SessionIngestPlan {
 SessionIngestPlan plan_session_ingest(const std::vector<SessionRecord> &records, uint32_t watermark,
                                       uint32_t newest_epoch, const SessionClocks &clocks);
 
+// Epochs of the cloud records already delivered. The brush uploads its store
+// newest first, so after an outage every older record sits below the watermark
+// and only its own epoch tells whether it went out. Stored in flash as is.
+struct DeliveredRecords {
+  static constexpr size_t CAPACITY = 48;    // the brush stores at most 33
+  std::array<uint32_t, CAPACITY> epochs{};  // oldest entry first, 0 = unused
+  bool contains(uint32_t epoch) const;
+  // false when the epoch was there already; a full list drops its oldest entry
+  bool add(uint32_t epoch);
+};
+
+// One uploaded record not in DeliveredRecords yet: new whatever the watermark
+// says, which it can raise but never lowers.
+SessionIngestPlan plan_cloud_record(const SessionRecord &rec, uint32_t watermark, uint32_t newest_epoch,
+                                    const SessionClocks &clocks);
+
 // 0202 confirms the batch: the brush zeroes its unread count and never serves
 // those records again. A record held back as implausible would be lost with it.
 bool should_confirm_sessions(bool profile_confirms, const SessionIngestPlan &plan);

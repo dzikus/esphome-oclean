@@ -124,10 +124,11 @@ hosts more BLE clients than that.
 The entity set follows the hub's `model:` option, so each brush gets only the
 entities it has data or an opcode for. A row whose only source is a hub option
 is built only with that option (on the X Ultra 20: `cloud_receiver` for the
-score, the zones, the pressure readings, the cloud host and cloud host written, `birthday` for user
-info written, `wifi_provisioning` for Wi-Fi written); naming it in yaml without
-the option fails validation. Several entities are created with
-`disabled_by_default: true`, so they stay hidden in HA until enabled per entity.
+score, the zones, the pressure readings, the cloud host, cloud host written and
+the sync cloud host button, `birthday` for user info written,
+`wifi_provisioning` for Wi-Fi written); naming it in yaml without the option
+fails validation. Several entities are created with `disabled_by_default: true`,
+so they stay hidden in HA until enabled per entity.
 
 X Pro Elite (`model: x_pro_elite`, the default):
 
@@ -169,8 +170,9 @@ X Ultra 20 (`model: x_ultra_20`):
 - 8 numbers: custom-program step parameters.
 - 2 selects: brushing mode, language (the `device_language` key, which also
   sets the voice prompt language).
-- 1 button: sync clock (needs `time_id`). No capture or poll button: BLE
-  never hands over the stored sessions. A clock write stamps the sessions
+- 1 button: sync clock (needs `time_id`); with `cloud_receiver: true` also sync
+  cloud host. No capture or poll button: BLE never hands over the stored
+  sessions. A clock write stamps the sessions
   until the brush next asks the cloud for the time (`UploadingMacWiFi`, not
   after every brushing; the session receiver answers it with the node's time).
 
@@ -453,13 +455,14 @@ program wants four steps to keep the four-quadrant guidance.
 |---|---|---|---|---|---|
 | `reset_head` | Reset brush head | yes | - | writes `02 0F` | irreversible: zeroes the brush-head usage counters |
 | `sync_time` | Sync clock | with `time_id` | with `time_id` | writes `02 01` + 8 bytes | writes on press only |
+| `sync_cloud_host` | Sync cloud host | - | with `cloud_receiver` | writes `02 33` + this node's address on the next link | press it after pairing the brush in the Oclean app, which replaces the address (see **Values kept on the brush**) |
 | `poll_now` | Poll now | yes | - | immediate poll cycle | hidden by default; read-only on the brush |
 | `capture_sessions` | Capture sessions | yes | - | session download + 30 s hold | hidden; keeps the link open so the raw record stream lands in the log (the X Ultra 20 download never streams) |
 
 ### Values kept on the brush
 
-On the X Ultra 20 the hub keeps three things on the brush from its yaml, with no
-button: the birthday greeting (`birthday`, `gender`, `age`), the cloud host
+On the X Ultra 20 the hub keeps three things on the brush from its yaml, by
+itself: the birthday greeting (`birthday`, `gender`, `age`), the cloud host
 (with `cloud_receiver: true`, this node's own address) and the Wi-Fi (with
 `wifi_provisioning: true`). None of them is an entity, so none reaches the Home
 Assistant recorder, and the brush cannot report any of them back over BLE. The
@@ -488,6 +491,13 @@ each current value, as the node's config log does (never the value). The
 Oclean app sends its own account's birthday on every connection and the hub
 cannot see that, so after the app has been used the hub keeps its stale
 confirmation until the yaml value changes.
+
+Pairing the brush in the app also replaces the cloud host. The sessions then stop
+reaching the node while Cloud host written stays on, because no request comes in
+to tell the hub otherwise. Press **Sync cloud host** once the app is done with
+the brush: the hub drops its confirmation, writes the address on the next link
+(a sleeping brush gets it when it wakes) and Cloud host written turns on again
+with the brush's next upload.
 
 The brush takes `02 33` with no pairing, so treat it as a redirect, not a
 control: block the brush's internet on the router to keep its uploads off the
@@ -520,7 +530,15 @@ The brush keeps a record until the server answers "ok", then drops it and sends
 the next. So the receiver answers "ok" only after a record has been published,
 and answers "keep it" the first time it sees one; the brush re-sends it on its
 next upload and that copy is acked. A record is thus never dropped before it is
-in Home Assistant, at the cost of one extra upload per record. The brush's clock
+in Home Assistant, at the cost of one extra upload per record.
+
+The brush sends its newest record first. After an outage the older ones follow
+over the next uploads; each fires its session event with its own date, while the
+entities stay on the newest session. The node keeps a list of the delivered
+records in its flash, so a reboot does not deliver one twice. A session first
+seen over BLE, without its score, fires again when its full record arrives.
+
+The brush's clock
 is answered from the node's clock, so it also corrects over Wi-Fi. The other
 requests get a reply that offers nothing: no firmware update and no image for
 the date page. The brush asks for that image each time it goes to sleep and
